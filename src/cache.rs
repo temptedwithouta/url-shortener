@@ -8,7 +8,7 @@ pub(crate) struct CacheEntry {
 
 impl CacheEntry {
     pub(crate) fn is_valid(&self, now: DateTime<Utc>) -> bool {
-        self.expires_at.map_or(true, |expires_at| expires_at > now)
+        self.expires_at.is_none_or(|expires_at| expires_at > now)
     }
 }
 

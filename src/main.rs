@@ -220,10 +220,10 @@ async fn delete_url(
             }
         };
 
-    let candidate_hash = hash_delete_token(&token);
+    let candidate_hash = hash_delete_token(token);
 
     let authorized = match stored_hash {
-        Some(hash) => bool::from(hash.as_slice().ct_eq(&candidate_hash.as_slice())),
+        Some(hash) => bool::from(hash.as_slice().ct_eq(candidate_hash.as_slice())),
         None => false,
     };
 
@@ -299,7 +299,7 @@ async fn show_alias(State(state): State<Arc<AppState>>, Path(alias): Path<String
 
     let url = resolve_url(&state, &alias).await;
 
-    return match url {
+    match url {
         Ok(Some(url)) => (
             StatusCode::FOUND,
             [
@@ -310,7 +310,7 @@ async fn show_alias(State(state): State<Arc<AppState>>, Path(alias): Path<String
             .into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(status) => status.into_response(),
-    };
+    }
 }
 
 #[cfg(test)]
@@ -384,5 +384,45 @@ mod integration_tests {
         let response = app.oneshot(request).await.unwrap();
 
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    async fn create_short_url(app: &Router, alias: &str) -> String {
+        let body = format!(r#"{{"url":"https://example.com/a","alias":"{alias}"}}"#);
+        let request = Request::post("/urls")
+            .header("content-type", "application/json")
+            .body(Body::from(body))
+            .unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        json["delete_token"].as_str().unwrap().to_string()
+    }
+
+    #[sqlx::test]
+    async fn delete_waits_for_in_flight_redirect(pool: PgPool) {
+        let state = test_state(pool);
+        let app = build_app(state.clone());
+        let token = create_short_url(&app, "wait").await;
+
+        let redirect_guard = state.url_operations.read().await;
+
+        let request = Request::delete("/urls/wait")
+            .header("authorization", format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap();
+        let mut delete = Box::pin(app.clone().oneshot(request));
+
+        let early = tokio::time::timeout(Duration::from_millis(200), &mut delete).await;
+        assert!(
+            early.is_err(),
+            "delete finished while a redirect was in flight"
+        );
+
+        drop(redirect_guard);
+
+        let response = delete.await.unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
     }
 }
