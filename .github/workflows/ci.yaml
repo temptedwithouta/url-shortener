@@ -22,7 +22,7 @@ jobs:
     env:
       DATABASE_URL: "postgresql://root:root@localhost:5432/url_shortener"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

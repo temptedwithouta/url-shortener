@@ -17,13 +17,18 @@ Client -> Rust service -> in-memory cache -> PostgreSQL
 
 PostgreSQL is the source of truth. The local cache only speeds up redirects.
 
-## Run locally
+## Run with Docker Compose
+
+Copy the example environment file and adjust the values if needed:
 
 ```bash
 cp .env.example .env
-# edit .env and replace the local password
-docker compose up -d postgres
-cargo run
+```
+
+Start the API and PostgreSQL:
+
+```bash
+docker compose up --build -d
 ```
 
 Database migrations run automatically when the service starts.

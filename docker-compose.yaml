@@ -1,4 +1,16 @@
 services:
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgres://${DATABASE_USER:?DATABASE_USER must be set}:${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}@postgres:5432/${DATABASE_NAME:?DATABASE_NAME must be set}"
+      CACHE_TTL: ${CACHE_TTL:?CACHE_TTL must be set}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?PUBLIC_BASE_URL must be set}
+      BIND_ADDRESS: 0.0.0.0:3000
+    ports:
+      - "127.0.0.1:3000:3000"
   postgres:
     image: postgres:17
     environment:
@@ -6,9 +18,14 @@ services:
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:? root}
       POSTGRES_DB: ${DATABASE_NAME:? url_shortener}
     ports:
-      - 5432:5432
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
 volumes:
   postgres_data:

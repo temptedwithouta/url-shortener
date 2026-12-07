@@ -52,6 +52,8 @@ async fn main() {
         .parse::<u64>()
         .unwrap();
     let public_base_url = std::env::var("PUBLIC_BASE_URL").expect("PUBLIC_BASE_URL belum disetel");
+    let bind_address =
+        std::env::var("BIND_ADDRESS").unwrap_or_else(|_| String::from("http://127.0.0.1:3000"));
 
     let cache_ttl = Duration::from_secs(cache_ttl);
 
@@ -78,11 +80,11 @@ async fn main() {
         url_operations: RwLock::new(()),
     }));
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
+    let listener = tokio::net::TcpListener::bind(bind_address.as_str())
         .await
-        .expect("Gagal membuka port 3000");
+        .expect("Gagal membuka port aplikasi");
 
-    println!("Server berjalan di http://127.0.0.1:3000");
+    println!("Server berjalan di {bind_address}");
 
     axum::serve(listener, app)
         .await
